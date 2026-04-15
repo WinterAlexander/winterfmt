@@ -7,7 +7,16 @@ else
 	# avoid doing this on non zshell shells because of the ide build below
 	WINTERFMT_FILE="$(cd -- "$( dirname -- "${BASH_SOURCE[0]:-${(%):-%x}}")" &> /dev/null && pwd)/.clang-format"
 fi
+
+os=`uname`
+# check if windows
+if [[ $os == "MINGW64_NT"* ]]; then
+	# fix path for clang-format (which does not recognize mingw style /c/path)
+	WINTERFMT_FILE=$(sed 's/^\/c\//C:\//g' <<< "$WINTERFMT_FILE")
+fi
+
 export WINTERFMT_FILE="$WINTERFMT_FILE"
+
 
 #
 # Main function for formatting using the winterfmt format. Meant to be called directly from the
