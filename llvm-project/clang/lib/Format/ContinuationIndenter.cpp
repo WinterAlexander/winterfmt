@@ -1034,8 +1034,11 @@ void ContinuationIndenter::addTokenOnCurrentLine(LineState &State, bool DryRun,
     CurrentState.ContainsUnwrappedBuilder = true;
   }
 
+  // Java: once the arrow is on this line, keep the rest of the lambda on it.
+  // Restrict this to the lambda's operand so that the arguments after the
+  // lambda can still wrap.
   if (Current.is(TT_LambdaArrow) && Style.isJava())
-    CurrentState.NoLineBreak = true;
+    CurrentState.NoLineBreakInOperand = true;
   if (Current.isMemberAccess() && Previous.is(tok::r_paren) &&
       (Previous.MatchingParen &&
        (Previous.TotalLength - Previous.MatchingParen->TotalLength > 10))) {
@@ -1905,7 +1908,15 @@ unsigned ContinuationIndenter::moveStateToNextToken(LineState &State,
       Previous && Previous->isOneOf(tok::l_brace, TT_ArrayInitializerLSquare) &&
       Previous->isNot(TT_DictLiteral) && State.Stack.size() > 1 &&
       !CurrentState.HasMultipleNestedBlocks) {
-    if (State.Stack[State.Stack.size() - 2].NestedBlockInlined && Newline)
+    // A Java lambda body that starts inline, e.g. `.then(x -> {`, must not
+    // prevent the rest of the statement from wrapping, e.g. the next call of a
+    // wrapped builder chain.
+    const auto *BeforeLBrace = Previous->getPreviousNonComment();
+    const bool IsJavaLambdaBody = Style.isJava() && Previous->is(tok::l_brace) &&
+                                  BeforeLBrace &&
+                                  BeforeLBrace->is(TT_LambdaArrow);
+    if (!IsJavaLambdaBody &&
+        State.Stack[State.Stack.size() - 2].NestedBlockInlined && Newline)
       for (ParenState &PState : llvm::drop_end(State.Stack))
         PState.NoLineBreak = true;
     State.Stack[State.Stack.size() - 2].NestedBlockInlined = false;

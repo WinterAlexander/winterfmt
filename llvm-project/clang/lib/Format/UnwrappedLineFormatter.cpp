@@ -893,12 +893,21 @@ private:
         (Style.AllowShortBlocksOnASingleLine == FormatStyle::SBS_Empty &&
          I[1]->First->isNot(tok::r_brace));
 
+    // For a Java catch clause the line starts with the closing brace of the
+    // previous block. Keep an empty catch body on one line even when short
+    // blocks are otherwise disabled.
+    const FormatToken *CatchKeyword = Line.First->getNextNonComment();
+    const bool IsEmptyJavaCatch =
+        Style.isJava() && Line.First->is(tok::r_brace) && CatchKeyword &&
+        CatchKeyword->is(tok::kw_catch) && I + 1 != E &&
+        I[1]->First->is(tok::r_brace);
+
     if (IsCtrlStmt(Line) ||
         Line.First->isOneOf(tok::kw_try, tok::kw___try, tok::kw_catch,
                             tok::kw___finally, tok::r_brace,
                             Keywords.kw___except) ||
         Line.startsWithExportBlock()) {
-      if (IsSplitBlock)
+      if (IsSplitBlock && !IsEmptyJavaCatch)
         return 0;
       // Don't merge when we can't except the case when
       // the control statement block is empty
@@ -953,11 +962,12 @@ private:
         return 0;
       }
       FormatToken *Tok = I[1]->First;
-      auto ShouldMerge = [Tok]() {
-        if (Tok->isNot(tok::r_brace) || Tok->MustBreakBefore)
+      auto ShouldMerge = [Tok, IsEmptyJavaCatch]() {
+        if (Tok->isNot(tok::r_brace) ||
+            (Tok->MustBreakBefore && !IsEmptyJavaCatch))
           return false;
         const FormatToken *Next = Tok->getNextNonComment();
-        return !Next || Next->is(tok::semi);
+        return IsEmptyJavaCatch || !Next || Next->is(tok::semi);
       };
 
       if (ShouldMerge()) {

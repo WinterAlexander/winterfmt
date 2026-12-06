@@ -8,6 +8,15 @@ The fork is based on the `llvmorg-23.1.7` release of LLVM. It keeps only the
 clang-format library and driver; the upstream tests, editor integrations and
 documentation are not vendored.
 
+## Changes from upstream
+
+- A Java lambda parameter stays on the same line as its `->` when arguments
+  after the lambda have to wrap.
+- A Java lambda body can stay inline in the middle of a wrapped call chain, for
+  example `.except(LevelNotFoundException.class, ex -> { ... }, wrapper)`.
+- Empty Java `catch` blocks are kept on one line as `{}` instead of being
+  expanded to two lines.
+
 ## Building
 
 You need CMake 3.20 or newer, a C++17 compiler, and the LLVM/Clang 23
@@ -18,6 +27,7 @@ cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --parallel
 
 ./build/clang-format --version
+./tests/run.sh build/clang-format
 ```
 
 If LLVM/Clang are not in a standard location, point CMake at them:

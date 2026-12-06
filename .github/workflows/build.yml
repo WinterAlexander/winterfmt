@@ -33,6 +33,9 @@ jobs:
             -DClang_DIR=/usr/lib/llvm-23/lib/cmake/clang
           cmake --build build --parallel
 
+      - name: Test
+        run: tests/run.sh build/clang-format
+
       - name: Package
         run: scripts/package.sh build dist
 

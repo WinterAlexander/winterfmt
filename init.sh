@@ -41,9 +41,7 @@ function build_winterfmt_clang_format() {(
 # Main function for formatting using the winterfmt format. Meant to be called directly from the
 # shell as a bash function. When no argument, does a replace on all Java files in subdirectories
 # and has a convenience option 'check' to do a check on all Java files in subdirectories instead.
-# Otherwise, arguments are passed to clang-format. After formatting, this formatter will do
-# transformations on all input files. After checking, this formatter will modify the check output
-# and possibly return code to ensure the desired format returns no errors.
+# Otherwise, arguments are passed to clang-format with the winterfmt style file.
 #
 function winterfmt() {(
 	# no args -> format whole project (zshell only)
@@ -93,10 +91,6 @@ function winterfmt() {(
 	code=$?
 
 	if [[ $cmdopts =~ "-n" ]] || [[ $cmdopts =~ "--dry-run" ]]; then
-		# get lines with catch and then remove them
-		unwanted=$(grep -E "catch\s*\(([A-Za-z0-9]|\|\.|\s)+ignored\)\s*\{\}" -C 1 <<< "$output")
-		output=$(grep -vF "$unwanted" <<< "$output")
-
 		# removes spaces at the beginning or end
 		output=$(sed 's/^\s*\|\s*$//g' <<< "$output")
 	fi
@@ -116,11 +110,6 @@ function winterfmt() {(
 		# error returned by clang-format
 		echo "$output"
 		return $code
-	fi
-
-	if [[ $cmdopts =~ "-i" ]]; then
-		# do the catch{} replacement
-		sed -r 's/-([A-Za-z0-9]|-|=)+//g' <<< $@ | xargs perl -g -i -pe 's/(catch\s*\(([A-Za-z0-9]|\|\.|\s)+ignored\)(\s*\n*)*)\{\s+\}/\1\{\}/igs'
 	fi
 
 	if [[ -n "$output" ]]; then
