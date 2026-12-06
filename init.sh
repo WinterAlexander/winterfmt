@@ -2,12 +2,40 @@
 
 # locale .clang-format (same directory as this script)
 if [ -z ${ZSH_VERSION+check} ]; then
-	WINTERFMT_FILE="$(cd -- "$( dirname -- "${BASH_SOURCE[0]}")" &> /dev/null && pwd)/.clang-format"
+	WINTERFMT_FILE="$(cd -- "$( dirname -- "${BASH_SOURCE[0]}" )" &> /dev/null && pwd)/.clang-format"
 else
-	# avoid doing this on non zshell shells because of the ide build below
-	WINTERFMT_FILE="$(cd -- "$( dirname -- "${BASH_SOURCE[0]:-${(%):-%x}}")" &> /dev/null && pwd)/.clang-format"
+	# avoid doing this on non-zshell shells because of the ide build below
+	WINTERFMT_FILE="$(cd -- "$( dirname -- "${BASH_SOURCE[0]:-${(%):-%x}}" )" &> /dev/null && pwd)/.clang-format"
 fi
 export WINTERFMT_FILE="$WINTERFMT_FILE"
+
+#
+# Prints the clang-format executable used by winterfmt. Uses
+# WINTERFMT_CLANG_FORMAT when set, then the local build, then PATH.
+#
+function _winterfmt_clang_format() {(
+	if [ -n "${WINTERFMT_CLANG_FORMAT:-}" ]; then
+		echo "$WINTERFMT_CLANG_FORMAT"
+		return
+	fi
+
+	built="$(dirname -- "$WINTERFMT_FILE")/build/clang-format"
+	if [ -x "$built" ]; then
+		echo "$built"
+	else
+		echo clang-format
+	fi
+)}
+
+#
+# Builds the winterfmt fork of clang-format. Needs CMake, a C++17 compiler and
+# the LLVM/Clang development packages.
+#
+function build_winterfmt_clang_format() {(
+	winterfmt_dir=$(dirname -- "$WINTERFMT_FILE")
+	cmake -S "$winterfmt_dir" -B "$winterfmt_dir/build" -DCMAKE_BUILD_TYPE=Release || return 1
+	cmake --build "$winterfmt_dir/build" --parallel || return 1
+)}
 
 #
 # Main function for formatting using the winterfmt format. Meant to be called directly from the
@@ -41,6 +69,12 @@ function winterfmt() {(
 		return $?
 	fi
 
+	clang_format=$(_winterfmt_clang_format)
+	if [ -z "$WINTERFMT_CLANG_FORMAT" ] && ! [ -x "$clang_format" ]; then
+		echo "$clang_format not found, run build_winterfmt_clang_format" >&2
+		return 1
+	fi
+
 	# extract options (words starting with -)
 	cmdopts=$(grep -oE "\-([A-Za-z0-9]|-|=)+" <<< $@)
 
@@ -49,10 +83,10 @@ function winterfmt() {(
 	# call clang-format with the same arguments but pass .clang-format file. Redirect stderr to
 	# stdout in order to manipulate it later
 	if [[ $cmdopts =~ "--fno-color-diagnostics" ]]; then
-		output=$(${WINTERFMT_CLANG_FORMAT:-clang-format} --style=file:$WINTERFMT_FILE $@ 2>&1)
+		output=$($clang_format --style=file:$WINTERFMT_FILE $@ 2>&1)
 	else
 		# call script in order to capture the output while preserving colors. -e to get the output code
-		cmd="${WINTERFMT_CLANG_FORMAT:-clang-format} --style=file:$WINTERFMT_FILE $@ 2>&1"
+		cmd="$clang_format --style=file:$WINTERFMT_FILE $@ 2>&1"
 		output=$(script -q -e -c "$cmd" /dev/null)
 	fi
 
@@ -97,11 +131,17 @@ function winterfmt() {(
 
 #
 # Builds an executable for use by an IDE. This is needed for the IntelliJ clang-format plugin which
-# expects to launch an executable and not a bash function.
+# expects to launch an executable and not a bash function. Builds the local clang-format first if
+# it's missing.
 #
 function build_winterfmt_ide() {(
+	local_clang_format="$(dirname -- "$WINTERFMT_FILE")/build/clang-format"
+	if [ -z "${WINTERFMT_CLANG_FORMAT:-}" ] && ! [ -x "$local_clang_format" ]; then
+		build_winterfmt_clang_format || return 1
+	fi
+
 	cat ${BASH_SOURCE[0]:-${(%):-%x}} > ide_runner.sh
-	echo "\nexport WINTERFMT_FILE=$WINTERFMT_FILE" >> ide_runner.sh
+	printf '\nexport WINTERFMT_FILE=%s\n' "$WINTERFMT_FILE" >> ide_runner.sh
 	echo 'winterfmt $@' >> ide_runner.sh
 	shc -f ide_runner.sh
 )}

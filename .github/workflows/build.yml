@@ -1,0 +1,52 @@
+name: build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  linux-x86_64:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install LLVM and Clang 23
+        run: |
+          wget -qO- https://apt.llvm.org/llvm-snapshot.gpg.key |
+            sudo tee /etc/apt/trusted.gpg.d/apt.llvm.org.asc > /dev/null
+          echo "deb [signed-by=/etc/apt/trusted.gpg.d/apt.llvm.org.asc] https://apt.llvm.org/jammy/ llvm-toolchain-jammy-23 main" |
+            sudo tee /etc/apt/sources.list.d/llvm-23.list > /dev/null
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            clang-23 libclang-23-dev llvm-23-dev libclang-cpp23-dev \
+            libcurl4-openssl-dev libedit-dev libffi-dev libicu-dev \
+            libncurses-dev libxml2-dev libz3-dev zlib1g-dev libzstd-dev
+
+      - name: Build
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
+            -DLLVM_DIR=/usr/lib/llvm-23/lib/cmake/llvm \
+            -DClang_DIR=/usr/lib/llvm-23/lib/cmake/clang
+          cmake --build build --parallel
+
+      - name: Package
+        run: scripts/package.sh build dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: winterfmt-clang-format-linux-x86_64
+          path: dist/*.tar.gz
+          if-no-files-found: error
+
+      - name: Publish release asset
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1 ||
+            gh release create "$GITHUB_REF_NAME" --generate-notes
+          gh release upload "$GITHUB_REF_NAME" dist/*.tar.gz --clobber
