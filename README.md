@@ -40,21 +40,27 @@ cmake -S . -B build \
 
 ## Using it
 
-Run the built formatter with the repository style file:
+The `init.sh` script defines a small `winterfmt` helper:
 
 ```bash
-find . -name '*.java' -print0 |
-	xargs -0 ./build/clang-format --style=file:.clang-format -i
+source init.sh
+winterfmt            # format all Java files below the current directory
+winterfmt check      # check formatting without modifying files
+winterfmt -i Foo.java
 ```
 
-The release archive contains the same binary and `.clang-format`, so it can be
-used without checking out this repository:
+It uses `build/clang-format` when present, the release archive's `clang-format`
+when sourced from an extracted release, or `clang-format` from `PATH`. Set
+`WINTERFMT_CLANG_FORMAT` to use a different binary.
+
+Packaged archives contain the binary, `.clang-format` and `init.sh`, so they
+can be used without checking out this repository:
 
 ```bash
 tar -xzf winterfmt-clang-format-linux-x86_64.tar.gz
-find . -name '*.java' -print0 |
-	xargs -0 ./winterfmt-clang-format-linux-x86_64/clang-format \
-		--style=file:./winterfmt-clang-format-linux-x86_64/.clang-format -i
+cd ../your-project
+source ../winterfmt-clang-format-linux-x86_64/init.sh
+winterfmt
 ```
 
 ## CI artifact

@@ -48,6 +48,7 @@ chmod +x "$stage/clang-format"
 
 cp "$repo_dir/llvm-project/LICENSE.TXT" "$stage/LICENSE.TXT"
 cp "$repo_dir/.clang-format" "$stage/.clang-format"
+cp "$repo_dir/init.sh" "$stage/init.sh"
 
 tar -C "$dist_path" -czf "$dist_path/$name.tar.gz" "$name"
 
