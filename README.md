@@ -16,6 +16,9 @@ documentation are not vendored.
   example `.except(LevelNotFoundException.class, ex -> { ... }, wrapper)`.
 - Empty Java `catch` blocks are kept on one line as `{}` instead of being
   expanded to two lines.
+- The winterfmt `.clang-format` settings are compiled into the binary as the
+  default Java style. A project `.clang-format` can still override individual
+  settings, but the IDE plugin no longer needs a style-file wrapper.
 
 ## Building
 
@@ -52,6 +55,10 @@ winterfmt -i Foo.java
 It uses `build/clang-format` when present, the release archive's `clang-format`
 when sourced from an extracted release, or `clang-format` from `PATH`. Set
 `WINTERFMT_CLANG_FORMAT` to use a different binary.
+
+The binary itself already embeds the winterfmt Java defaults, so IDE plugins
+that invoke clang-format directly can use it without a style path. The script
+still passes the repository `.clang-format` explicitly for CLI use.
 
 Packaged archives contain the binary, `.clang-format` and `init.sh`, so they
 can be used without checking out this repository:

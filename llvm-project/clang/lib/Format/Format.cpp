@@ -22,6 +22,7 @@
 #include "SortJavaScriptImports.h"
 #include "UnwrappedLineFormatter.h"
 #include "UsingDeclarationsSorter.h"
+#include "WinterfmtStyle.inc"
 #include "clang/Tooling/Inclusions/HeaderIncludes.h"
 #include "llvm/ADT/Sequence.h"
 #include "llvm/ADT/StringSet.h"
@@ -1073,8 +1074,9 @@ template <> struct MappingTraits<FormatStyle> {
 
     StringRef BasedOnStyle;
     if (IO.outputting()) {
-      StringRef Styles[] = {"LLVM",   "Google", "Chromium",  "Mozilla",
-                            "WebKit", "GNU",    "Microsoft", "clang-format"};
+      StringRef Styles[] = {"LLVM",   "Google", "Chromium", "Mozilla",
+                            "WebKit", "GNU",    "Microsoft", "clang-format",
+                            "Winterfmt"};
       for (StringRef StyleName : Styles) {
         FormatStyle PredefinedStyle;
         if (getPredefinedStyle(StyleName, Style.Language, &PredefinedStyle) &&
@@ -2401,12 +2403,16 @@ FormatStyle getNoStyle() {
   return NoStyle;
 }
 
+static FormatStyle getWinterfmtStyle(FormatStyle::LanguageKind Language);
+
 bool getPredefinedStyle(StringRef Name, FormatStyle::LanguageKind Language,
                         FormatStyle *Style) {
   constexpr StringRef Prefix("inheritparentconfig=");
 
   if (Name.equals_insensitive("llvm"))
     *Style = getLLVMStyle(Language);
+  else if (Name.equals_insensitive("winterfmt"))
+    *Style = getWinterfmtStyle(Language);
   else if (Name.equals_insensitive("chromium"))
     *Style = getChromiumStyle(Language);
   else if (Name.equals_insensitive("mozilla"))
@@ -2561,6 +2567,18 @@ std::error_code parseConfiguration(llvm::MemoryBufferRef Config,
   if (Style->QualifierAlignment != FormatStyle::QAS_Leave)
     return make_error_code(validateQualifierOrder(Style));
   return make_error_code(ParseError::Success);
+}
+
+static FormatStyle getWinterfmtStyle(FormatStyle::LanguageKind Language) {
+  FormatStyle Style = getLLVMStyle(Language);
+  if (Language != FormatStyle::LK_Java)
+    return Style;
+
+  if (std::error_code EC = parseConfiguration(WinterfmtStyleYAML, &Style)) {
+    assert(!EC && "invalid embedded winterfmt style");
+    return getLLVMStyle(Language);
+  }
+  return Style;
 }
 
 std::string configurationAsText(const FormatStyle &Style) {
@@ -4625,7 +4643,7 @@ FormatStyle::LanguageKind guessLanguage(StringRef FileName, StringRef Code) {
 // Update StyleOptionHelpDescription above when changing this.
 const char *DefaultFormatStyle = "file";
 
-const char *DefaultFallbackStyle = "LLVM";
+const char *DefaultFallbackStyle = "Winterfmt";
 
 llvm::ErrorOr<std::unique_ptr<llvm::MemoryBuffer>>
 loadAndParseConfigFile(StringRef ConfigFile, llvm::vfs::FileSystem *FS,
@@ -4649,7 +4667,7 @@ Expected<FormatStyle> getStyle(StringRef StyleName, StringRef FileName,
                                llvm::vfs::FileSystem *FS,
                                bool AllowUnknownOptions,
                                llvm::SourceMgr::DiagHandlerTy DiagHandler) {
-  FormatStyle Style = getLLVMStyle(guessLanguage(FileName, Code));
+  FormatStyle Style = getWinterfmtStyle(guessLanguage(FileName, Code));
   FormatStyle FallbackStyle = getNoStyle();
   if (!getPredefinedStyle(FallbackStyleName, Style.Language, &FallbackStyle))
     return make_string_error("Invalid fallback style: " + FallbackStyleName);

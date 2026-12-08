@@ -35,6 +35,23 @@ for name in lambda empty-catch; do
 	fi
 done
 
+# The embedded default style must work without a .clang-format file and with a
+# project marker file that contains no settings.
+for mode in default marker; do
+	dir="$tmp/$mode"
+	mkdir -p "$dir"
+	cp "$fixtures/lambda.input.java" "$dir/Test.java"
+	if [ "$mode" = "marker" ]; then
+		printf '# marker only\n' > "$dir/.clang-format"
+	fi
+
+	"$formatter" "$dir/Test.java" > "$tmp/$mode.out"
+	if ! diff -u "$fixtures/lambda.expected.java" "$tmp/$mode.out"; then
+		echo "FAILED: embedded default style ($mode)" >&2
+		failed=1
+	fi
+done
+
 if [ "$failed" -ne 0 ]; then
 	exit 1
 fi
