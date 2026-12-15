@@ -366,7 +366,6 @@ LineState ContinuationIndenter::getInitialState(unsigned FirstIndent,
   State.StartOfStringLiteral = 0;
   State.NoLineBreak = false;
   State.StartOfLineLevel = 0;
-  State.StartOfLineIsLambdaParameter = false;
   State.LowestLevelOnLine = 0;
   State.IgnoreStackForComparison = false;
 
@@ -1346,9 +1345,6 @@ unsigned ContinuationIndenter::addTokenOnNewLine(LineState &State,
   }
 
   State.StartOfLineLevel = Current.NestingLevel;
-  const FormatToken *Next = Current.getNextNonComment();
-  State.StartOfLineIsLambdaParameter =
-      Current.is(tok::identifier) && Next && Next->is(TT_LambdaArrow);
   State.LowestLevelOnLine = Current.NestingLevel;
 
   // Any break on this level means that the parent level has been broken
@@ -1670,14 +1666,12 @@ ContinuationIndenter::getNewLineColumn(const LineState &State) {
     // align with the enclosing statement-level chain.
     if (IsLambdaBodyChain)
       return State.FirstIndent + 4 * Style.IndentWidth;
-    // A chain continuing a lambda parameter line belongs to the lambda body,
-    // not to the statement-level chain.
-    if (State.StartOfLineIsLambdaParameter)
-      return std::max(State.FirstIndent + 2 * Style.IndentWidth,
-                      CurrentState.Indent.Total);
     if (Current.NestingLevel > State.StartOfLineLevel)
       return CurrentState.Indent;
-    if (CurrentState.CallContinuation == 0)
+    // Only dedent chains at the statement's own nesting level. Chains nested
+    // in call arguments keep their local continuation indent.
+    if (Current.NestingLevel == State.Line->First->NestingLevel &&
+        CurrentState.CallContinuation == 0)
       return State.FirstIndent + 2 * Style.IndentWidth;
   }
 
