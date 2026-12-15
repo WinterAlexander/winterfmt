@@ -4525,6 +4525,37 @@ unsigned TokenAnnotator::splitPenalty(const AnnotatedLine &Line,
       return 500;
   }
 
+  if (Style.isJava() && Right.is(tok::l_square)) {
+    const FormatToken *RBracket = Right.getNextNonComment();
+    const FormatToken *LBrace =
+        RBracket ? RBracket->getNextNonComment() : nullptr;
+    if (RBracket && RBracket->is(tok::r_square) && LBrace &&
+        LBrace->is(tok::l_brace) && LBrace->is(BK_BracedInit))
+      return Style.PenaltyBreakAssignment;
+  }
+
+  if (Style.isJava() &&
+      Right.isOneOf(TT_StartOfName, tok::l_square)) {
+    bool IsArrayInitializerDeclaration = false;
+    for (const FormatToken *Tok = &Right; Tok; Tok = Tok->Next) {
+      if (Tok->is(tok::equal)) {
+        for (; Tok; Tok = Tok->Next) {
+          if (Tok->is(tok::l_brace) && Tok->is(BK_BracedInit)) {
+            IsArrayInitializerDeclaration = true;
+            break;
+          }
+          if (Tok->is(tok::semi))
+            break;
+        }
+        break;
+      }
+      if (Tok->is(tok::semi))
+        break;
+    }
+    if (IsArrayInitializerDeclaration)
+      return Style.PenaltyBreakAssignment;
+  }
+
   if (Right.is(tok::identifier) && Right.Next && Right.Next->is(TT_DictLiteral))
     return 1;
   if (Right.is(tok::l_square)) {
@@ -4656,6 +4687,10 @@ unsigned TokenAnnotator::splitPenalty(const AnnotatedLine &Line,
     // next line.
     if (!Style.AlignAfterOpenBracket &&
         (Left.ParameterCount <= 1 || Style.AllowAllArgumentsOnNextLine)) {
+      return 0;
+    }
+    if (Style.isJava() && Left.is(tok::l_brace) &&
+        Left.is(BK_BracedInit)) {
       return 0;
     }
     if (Left.is(tok::l_brace) &&
@@ -5026,11 +5061,16 @@ bool TokenAnnotator::spaceRequiredBetween(const AnnotatedLine &Line,
         Right.is(TT_ArraySubscriptLSquare))) {
     return false;
   }
-  if ((Left.is(tok::l_brace) && Left.isNot(BK_Block)) ||
-      (Right.is(tok::r_brace) && Right.MatchingParen &&
-       Right.MatchingParen->isNot(BK_Block))) {
+  if (Left.is(tok::l_brace) && Left.isNot(BK_Block)) {
     return Style.Cpp11BracedListStyle == FormatStyle::BLS_Block ||
-           Style.SpacesInParensOptions.Other;
+           Style.SpacesInParensOptions.Other ||
+           (Style.isJava() && Left.is(BK_BracedInit));
+  }
+  if (Right.is(tok::r_brace) && Right.MatchingParen &&
+      Right.MatchingParen->isNot(BK_Block)) {
+    return Style.Cpp11BracedListStyle == FormatStyle::BLS_Block ||
+           Style.SpacesInParensOptions.Other ||
+           (Style.isJava() && Right.MatchingParen->is(BK_BracedInit));
   }
   if (Left.is(TT_BlockComment)) {
     // No whitespace in x(/*foo=*/1), except for JavaScript.

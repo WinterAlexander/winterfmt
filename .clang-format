@@ -75,12 +75,14 @@ BraceWrapping:
   IndentBraces: false
   SplitEmptyFunction: false
   SplitEmptyRecord: false
-BracedInitializerIndentWidth: -1
+BracedInitializerIndentWidth: 4
 BreakAdjacentStringLiterals: false
 BreakAfterJavaFieldAnnotations: true
+BreakAfterOpenBracketBracedList: true
 BreakAfterReturnType: Automatic
 BreakArrays: false
 BreakBeforeBinaryOperators: All
+BreakBeforeCloseBracketBracedList: true
 BreakBeforeBraces: Custom
 BreakBeforeConceptDeclarations: Always
 BreakBeforeTemplateCloser: false
