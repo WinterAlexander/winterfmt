@@ -1052,8 +1052,11 @@ void ContinuationIndenter::addTokenOnCurrentLine(LineState &State, bool DryRun,
   // Java: once the arrow is on this line, keep the rest of the lambda on it.
   // Restrict this to the lambda's operand so that the arguments after the
   // lambda can still wrap.
-  if (Current.is(TT_LambdaArrow) && Style.isJava())
-    CurrentState.NoLineBreakInOperand = true;
+  if (Current.is(TT_LambdaArrow) && Style.isJava()) {
+    const FormatToken *Next = Current.getNextNonComment();
+    if (Next && Next->is(tok::l_brace))
+      CurrentState.NoLineBreakInOperand = true;
+  }
   if (Current.isMemberAccess() && Previous.is(tok::r_paren) &&
       (Previous.MatchingParen &&
        (Previous.TotalLength - Previous.MatchingParen->TotalLength > 10))) {
