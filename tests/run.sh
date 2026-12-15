@@ -14,7 +14,7 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
 failed=0
-for name in lambda async-qualified empty-catch array; do
+for name in lambda async-qualified empty-catch array implements; do
 	input="$fixtures/$name.input.java"
 	expected="$fixtures/$name.expected.java"
 	actual="$tmp/$name.java"

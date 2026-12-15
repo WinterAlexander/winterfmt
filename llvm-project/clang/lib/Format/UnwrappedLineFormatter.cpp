@@ -32,6 +32,128 @@ bool isRecordLBrace(const FormatToken &Tok) {
                      TT_StructLBrace, TT_UnionLBrace);
 }
 
+static unsigned tokenLength(const FormatToken *Begin, const FormatToken *End) {
+  unsigned Length = 0;
+  for (const FormatToken *Tok = Begin; Tok; Tok = Tok->Next) {
+    if (Tok != Begin)
+      Length += Tok->SpacesRequiredBefore;
+    Length += Tok->ColumnWidth;
+    if (Tok == End)
+      break;
+  }
+  return Length;
+}
+
+static void forceJavaClassHeaderBreaks(const AnnotatedLine &Line, unsigned Indent,
+                                       const FormatStyle &Style) {
+  FormatToken *Implements = nullptr;
+  FormatToken *Extends = nullptr;
+  for (FormatToken *Tok = Line.First; Tok; Tok = Tok->Next) {
+    if (Tok->TokenText == "implements") {
+      Implements = Tok;
+      break;
+    }
+    if (Tok->TokenText == "extends")
+      Extends = Tok;
+    if (Tok->isOneOf(tok::semi, tok::l_brace))
+      break;
+  }
+  if (!Implements)
+    return;
+
+  FormatToken *FirstType = Implements->getNextNonComment();
+  if (!FirstType)
+    return;
+
+  int AngleDepth = 0;
+  FormatToken *Delimiter = nullptr;
+  FormatToken *FirstComma = nullptr;
+  for (FormatToken *Tok = FirstType; Tok; Tok = Tok->Next) {
+    if (Tok->is(tok::less)) {
+      ++AngleDepth;
+    } else if (Tok->is(tok::greater)) {
+      --AngleDepth;
+    } else if (AngleDepth == 0 && Tok->isOneOf(tok::l_brace, tok::semi)) {
+      Delimiter = Tok;
+      break;
+    } else if (AngleDepth == 0 && Tok->is(tok::comma) && !FirstComma) {
+      FirstComma = Tok;
+    }
+  }
+  if (!Delimiter)
+    return;
+
+  FormatToken *LastTypeEnd = Delimiter->getPreviousNonComment();
+  if (!LastTypeEnd)
+    return;
+
+  unsigned ImplementsLength = tokenLength(Implements, LastTypeEnd);
+  unsigned ImplementsIndent = Indent;
+
+  if (Extends) {
+    FormatToken *ExtendsParentEnd = Implements->getPreviousNonComment();
+    unsigned ExtendsLength =
+        ExtendsParentEnd ? tokenLength(Line.First, ExtendsParentEnd) : 0;
+    if (ExtendsParentEnd &&
+        Indent + ExtendsLength <= Style.ColumnLimit) {
+      Extends->MustBreakBefore = false;
+      Extends->CanBreakBefore = false;
+    } else {
+      Extends->MustBreakBefore = true;
+      Extends->CanBreakBefore = true;
+    }
+
+    Implements->MustBreakBefore = true;
+    Implements->CanBreakBefore = true;
+    ImplementsIndent = Indent + Style.ContinuationIndentWidth;
+  } else {
+    unsigned PrefixLength =
+        tokenLength(Line.First, Implements->getPreviousNonComment()) +
+        Implements->SpacesRequiredBefore;
+    unsigned FirstTypeLength =
+        FirstComma ? tokenLength(Implements, FirstComma) : ImplementsLength;
+    if (Indent + PrefixLength + FirstTypeLength <= Style.ColumnLimit) {
+      Implements->MustBreakBefore = false;
+      Implements->CanBreakBefore = false;
+    } else {
+      Implements->MustBreakBefore = true;
+      Implements->CanBreakBefore = true;
+      ImplementsIndent = Indent + Style.ContinuationIndentWidth;
+    }
+  }
+
+  FirstType->MustBreakBefore = false;
+  FirstType->CanBreakBefore = false;
+
+  bool TypesFit;
+  if (ImplementsIndent == Indent) {
+    unsigned PrefixLength =
+        tokenLength(Line.First, Implements->getPreviousNonComment()) +
+        Implements->SpacesRequiredBefore;
+    TypesFit = Indent + PrefixLength + ImplementsLength <= Style.ColumnLimit;
+  } else {
+    TypesFit = ImplementsIndent + ImplementsLength <= Style.ColumnLimit;
+  }
+
+  if (!FirstComma)
+    return;
+
+  AngleDepth = 0;
+  for (FormatToken *Tok = FirstType; Tok && Tok != Delimiter; Tok = Tok->Next) {
+    if (Tok->is(tok::less)) {
+      ++AngleDepth;
+    } else if (Tok->is(tok::greater)) {
+      --AngleDepth;
+    } else if (AngleDepth == 0 && Tok->is(tok::comma)) {
+      FormatToken *Next = Tok->getNextNonComment();
+      if (!Next)
+        continue;
+      Next->MustBreakBefore = !TypesFit;
+      Next->CanBreakBefore = !TypesFit;
+    }
+  }
+}
+
 /// Tracks the indent level of \c AnnotatedLines across levels.
 ///
 /// \c nextLine must be called for each \c AnnotatedLine, after which \c
@@ -1589,6 +1711,9 @@ unsigned UnwrappedLineFormatter::format(
             (!Style.isJavaScript() || !Style.JavaScriptWrapImports)) ||
            (Style.isCSharp() &&
             TheLine.InPPDirective)); // don't split #regions in C#
+      if (Style.isJava() && !FitsIntoOneLine)
+        forceJavaClassHeaderBreaks(TheLine, Indent, Style);
+
       if (Style.ColumnLimit == 0) {
         NoColumnLimitLineFormatter(Indenter, Whitespaces, Style, this)
             .formatLine(TheLine, NextStartColumn + Indent,

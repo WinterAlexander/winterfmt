@@ -1504,6 +1504,18 @@ ContinuationIndenter::getNewLineColumn(const LineState &State) {
                     CurrentState.Indent + Style.ContinuationIndentWidth);
   }
 
+  if (Style.isJava() && Previous.is(tok::comma)) {
+    for (const FormatToken *Tok = Current.getPreviousNonComment(); Tok;
+         Tok = Tok->getPreviousNonComment()) {
+      if (Tok->is(Keywords.kw_implements)) {
+        unsigned Indent = Tok->MustBreakBefore ? 2 : 1;
+        return State.FirstIndent + Indent * Style.ContinuationIndentWidth;
+      }
+      if (Tok->isOneOf(tok::l_brace, tok::semi, tok::r_brace))
+        break;
+    }
+  }
+
   // Indentation of the statement following a Verilog case label is taken care
   // of in moveStateToNextToken.
   if (Style.isVerilog() && PreviousNonComment &&
