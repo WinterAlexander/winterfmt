@@ -128,6 +128,21 @@ static bool startsSegmentOfBuilderTypeCall(const FormatToken &Tok) {
   return Tok.isMemberAccess() && Tok.Previous && Tok.Previous->closesScope();
 }
 
+static bool isAsyncCallName(const FormatToken *Tok) {
+  return Tok && Tok->is(tok::identifier) && Tok->TokenText == "async";
+}
+
+static bool startsAsyncCall(const FormatToken *Tok) {
+  if (isAsyncCallName(Tok))
+    return true;
+  if (!Tok || !Tok->is(tok::identifier) ||
+      (Tok->TokenText != "AsyncCall" && Tok->TokenText != "AsyncCaller"))
+    return false;
+  const FormatToken *Dot = Tok->getNextNonComment();
+  const FormatToken *Name = Dot ? Dot->getNextNonComment() : nullptr;
+  return Dot && Dot->is(tok::period) && isAsyncCallName(Name);
+}
+
 // Returns \c true if \c Token in an alignable binary operator
 static bool isAlignableBinaryOperator(const FormatToken &Token) {
   // No need to align binary operators that only have two operands.
@@ -1617,6 +1632,12 @@ ContinuationIndenter::getNewLineColumn(const LineState &State) {
     return State.StartOfStringLiteral;
   if (NextNonComment->is(tok::lessless) && CurrentState.FirstLessLess != 0)
     return CurrentState.FirstLessLess;
+  if (Style.isJava() && Current.isMemberAccess() &&
+      (Current.MustBreakBefore || Current.NewlinesBefore > 0) &&
+      State.Line->First && startsAsyncCall(State.Line->First) &&
+      Previous.is(tok::r_paren) && Previous.MatchingParen &&
+      isAsyncCallName(Previous.MatchingParen->getPreviousNonComment()))
+    return State.FirstIndent;
   if (NextNonComment->isMemberAccess()) {
     if (CurrentState.CallContinuation == 0)
       return ContinuationIndent;
