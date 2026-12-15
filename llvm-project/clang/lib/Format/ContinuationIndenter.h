@@ -464,6 +464,9 @@ struct LineState {
   /// The \c NestingLevel at the start of this line.
   unsigned StartOfLineLevel;
 
+  /// Whether the start of this line is a Java lambda parameter.
+  bool StartOfLineIsLambdaParameter;
+
   /// The lowest \c NestingLevel on the current line.
   unsigned LowestLevelOnLine;
 
@@ -511,6 +514,8 @@ struct LineState {
       return NoContinuation;
     if (StartOfLineLevel != Other.StartOfLineLevel)
       return StartOfLineLevel < Other.StartOfLineLevel;
+    if (StartOfLineIsLambdaParameter != Other.StartOfLineIsLambdaParameter)
+      return StartOfLineIsLambdaParameter;
     if (LowestLevelOnLine != Other.LowestLevelOnLine)
       return LowestLevelOnLine < Other.LowestLevelOnLine;
     if (StartOfStringLiteral != Other.StartOfStringLiteral)
