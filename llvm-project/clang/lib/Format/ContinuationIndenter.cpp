@@ -1654,8 +1654,18 @@ ContinuationIndenter::getNewLineColumn(const LineState &State) {
       isAsyncCallName(Previous.MatchingParen->getPreviousNonComment()))
     return State.FirstIndent;
 
+  const FormatToken *BeforeDot = Current.getPreviousNonComment();
+  const FormatToken *BeforeBeforeDot =
+      BeforeDot ? BeforeDot->getPreviousNonComment() : nullptr;
+  bool IsLambdaBodyChain =
+      BeforeDot && BeforeDot->is(tok::identifier) && BeforeBeforeDot &&
+      BeforeBeforeDot->is(TT_LambdaArrow);
   if (Style.isJava() && Current.isMemberAccess() &&
       (Current.MustBreakBefore || Current.NewlinesBefore > 0)) {
+    // A chain rooted in a lambda body gets two extra indents so it does not
+    // align with the enclosing statement-level chain.
+    if (IsLambdaBodyChain)
+      return State.FirstIndent + 4 * Style.IndentWidth;
     if (Current.NestingLevel > State.StartOfLineLevel)
       return CurrentState.Indent;
     if (CurrentState.CallContinuation == 0)
