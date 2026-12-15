@@ -4,13 +4,13 @@ class FilterWhen {
 				.getEventDispatcher()
 				.on(MessageCreateEvent.class)
 				.filter(event -> !event.getMember()
-						.map(member -> member.getId().equals(bot.getDiscordClient().getSelfId()))
+						.map(member -> member.getId()
+								.equals(bot.getDiscordClient().getSelfId()))
 						.orElse(false))
 				.filter(event -> event.getMessage().getContent().startsWith("!addlangreacts "))
 				.filterWhen(event -> event.getMember()
-						.map(member -> member.getBasePermissions().map(
-											perms -> perms.asEnumSet().contains(
-														  Permission.ADMINISTRATOR)))
+						.map(member -> member.getBasePermissions()
+								.map(perms -> perms.asEnumSet().contains(Permission.ADMINISTRATOR)))
 						.orElse(Mono.just(false)))
 				.subscribe();
 	}

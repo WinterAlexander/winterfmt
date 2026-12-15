@@ -264,6 +264,8 @@ private:
 
   void calculateUnbreakableTailLengths(AnnotatedLine &Line) const;
 
+  void calculateJavaChainIndent(AnnotatedLine &Line) const;
+
   void calculateArrayInitializerColumnList(AnnotatedLine &Line) const;
 
   FormatToken *calculateInitializerColumnList(AnnotatedLine &Line,

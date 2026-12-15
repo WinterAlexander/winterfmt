@@ -541,6 +541,9 @@ public:
   /// or the next token that can be broken.
   unsigned UnbreakableTailLength = 0;
 
+  /// Java chain indentation computed by the token-level chain layout pass.
+  unsigned ChainIndentOverride = 0;
+
   // FIXME: Come up with a 'cleaner' concept.
   /// The binding strength of a token. This is a combined value of
   /// operator precedence, parenthesis nesting, etc.

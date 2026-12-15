@@ -1661,6 +1661,9 @@ ContinuationIndenter::getNewLineColumn(const LineState &State) {
       BeforeDot && BeforeDot->is(tok::identifier) && BeforeBeforeDot &&
       BeforeBeforeDot->is(TT_LambdaArrow);
   if (Style.isJava() && Current.isMemberAccess() &&
+      Current.ChainIndentOverride != 0)
+    return Current.ChainIndentOverride;
+  if (Style.isJava() && Current.isMemberAccess() &&
       (Current.MustBreakBefore || Current.NewlinesBefore > 0)) {
     // A chain rooted in a lambda body gets two extra indents so it does not
     // align with the enclosing statement-level chain.
