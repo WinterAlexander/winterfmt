@@ -4486,7 +4486,6 @@ void TokenAnnotator::calculateJavaChainIndent(AnnotatedLine &Line) const {
   unsigned BaseIndent =
       Line.Level * Style.IndentWidth + 2 * Style.IndentWidth;
   Scopes.push_back({BaseIndent, BaseIndent, false, false, false, false});
-  bool ForcedTopLevelBreak = false;
   bool LineTooLong =
       Line.Last->TotalLength + Line.Level * Style.IndentWidth >
       Style.ColumnLimit;
@@ -4498,17 +4497,46 @@ void TokenAnnotator::calculateJavaChainIndent(AnnotatedLine &Line) const {
     }
   }
 
+  const FormatToken *TopLevelBreakCandidate = nullptr;
+  if (LineTooLong && !LineHasLambda) {
+    unsigned Depth = 0;
+    const FormatToken *AfterParen = nullptr;
+    const FormatToken *MethodCall = nullptr;
+    for (FormatToken *T = Line.First; T; T = T->Next) {
+      if (T->isOneOf(tok::l_paren, tok::l_brace, tok::l_square)) {
+        ++Depth;
+        continue;
+      }
+      if (T->isOneOf(tok::r_paren, tok::r_brace, tok::r_square)) {
+        if (Depth > 0)
+          --Depth;
+        continue;
+      }
+      if (Depth != 0 || !T->isMemberAccess())
+        continue;
+      const FormatToken *Member = T->getNextNonComment();
+      const FormatToken *MemberOpen =
+          Member ? Member->getNextNonComment() : nullptr;
+      bool IsCall = MemberOpen && MemberOpen->is(tok::l_paren);
+      if (T->Previous && T->Previous->is(tok::r_paren)) {
+        if (!AfterParen)
+          AfterParen = T;
+      } else if (IsCall && !MethodCall) {
+        MethodCall = T;
+      }
+    }
+    TopLevelBreakCandidate = AfterParen ? AfterParen : MethodCall;
+  }
+
   for (FormatToken *Tok = Line.First; Tok; Tok = Tok->Next) {
     auto &Scope = Scopes.back();
 
     if (Tok->isMemberAccess() && Scopes.size() == 1 && LineTooLong &&
         !LineHasLambda) {
       Tok->ChainIndentOverride = BaseIndent;
-      if (!ForcedTopLevelBreak && Tok->Previous &&
-          Tok->Previous->is(tok::r_paren)) {
+      if (Tok == TopLevelBreakCandidate) {
         Tok->MustBreakBefore = true;
         Tok->CanBreakBefore = true;
-        ForcedTopLevelBreak = true;
       }
     }
 
