@@ -6,8 +6,9 @@ class LambdaChain {
 				.flatMap(event -> event.getMessage()
 						.getChannel()
 						.flatMap(chan -> chan
-								.getMessageById(
-										Snowflake.of(event.getMessage().getContent().split(" ")[1]))
+								.getMessageById(Snowflake.of(event.getMessage()
+										.getContent()
+										.split(" ")[1]))
 								.flatMap(msg -> {
 									List<Mono<Void>> tasks = new ArrayList<>();
 									tasks.add(msg.removeAllReactions());

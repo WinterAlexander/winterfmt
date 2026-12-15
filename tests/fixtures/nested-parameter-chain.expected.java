@@ -5,8 +5,7 @@ class NestedParameterChain {
 				.on(MessageCreateEvent.class)
 				.flatMap(event -> event.getMessage()
 						.getChannel()
-						.flatMap(chan -> chan
-								.createMessage(event.getMessage()
+						.flatMap(chan -> chan.createMessage(event.getMessage()
 										.getContent()
 										.replace("!say ", ""))));
 	}
