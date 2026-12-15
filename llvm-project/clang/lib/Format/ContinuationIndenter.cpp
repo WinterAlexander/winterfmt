@@ -122,6 +122,29 @@ static unsigned getLengthToNextOperator(const FormatToken &Tok) {
   return Tok.NextOperator->TotalLength - Tok.TotalLength;
 }
 
+static unsigned getLengthToFirstLambdaOperator(const FormatToken &Tok) {
+  const FormatToken *Name = Tok.getNextNonComment();
+  const FormatToken *Open = Name ? Name->getNextNonComment() : nullptr;
+  if (!Open || !Open->is(tok::l_paren) || !Open->MatchingParen)
+    return 0;
+  const FormatToken *Arrow = nullptr;
+  for (const FormatToken *T = Open; T && T != Open->MatchingParen;
+       T = T->Next) {
+    if (T->is(TT_LambdaArrow)) {
+      Arrow = T;
+      break;
+    }
+  }
+  if (!Arrow)
+    return 0;
+  for (const FormatToken *T = Arrow->Next; T && T != Open->MatchingParen;
+       T = T->Next) {
+    if (T->isOneOf(TT_BinaryOperator, TT_ConditionalExpr))
+      return T->TotalLength - Tok.TotalLength;
+  }
+  return 0;
+}
+
 // Returns \c true if \c Tok is the "." or "->" of a call and starts the next
 // segment of a builder type call.
 static bool startsSegmentOfBuilderTypeCall(const FormatToken &Tok) {
@@ -388,6 +411,13 @@ bool ContinuationIndenter::canBreak(const LineState &State) {
   const FormatToken &Previous = *Current.Previous;
   const auto &CurrentState = State.Stack.back();
   assert(&Previous == Current.Previous);
+  if (Style.isJava() && Current.isMemberAccess() &&
+      Current.JavaSingleLambdaCall) {
+    unsigned FirstOperator = getLengthToFirstLambdaOperator(Current);
+    if (FirstOperator != 0 &&
+        State.Column + FirstOperator <= getColumnLimit(State) + 2)
+      return false;
+  }
   if (!Current.CanBreakBefore && !(CurrentState.BreakBeforeClosingBrace &&
                                    Current.closesBlockOrBlockTypeList(Style))) {
     return false;
@@ -487,6 +517,19 @@ bool ContinuationIndenter::mustBreak(const LineState &State) {
   const FormatToken &Current = *State.NextToken;
   const FormatToken &Previous = *Current.Previous;
   const auto &CurrentState = State.Stack.back();
+  if (Style.isJava() && Current.isMemberAccess() &&
+      Current.JavaSingleLambdaCall) {
+    unsigned FirstOperator = getLengthToFirstLambdaOperator(Current);
+    if (FirstOperator != 0)
+      return State.Column + FirstOperator > getColumnLimit(State) + 2;
+    const FormatToken *Name = Current.getNextNonComment();
+    const FormatToken *Open = Name ? Name->getNextNonComment() : nullptr;
+    if (Open && Open->is(tok::l_paren) && Open->MatchingParen) {
+      unsigned CallLength =
+          Open->MatchingParen->TotalLength - Current.TotalLength;
+      return State.Column + CallLength > getColumnLimit(State);
+    }
+  }
   if (Style.BraceWrapping.BeforeLambdaBody && Current.CanBreakBefore &&
       Current.is(TT_LambdaLBrace) && Previous.isNot(TT_LineComment)) {
     auto LambdaBodyLength = getLengthToMatchingParen(Current, State.Stack);
@@ -582,17 +625,6 @@ bool ContinuationIndenter::mustBreak(const LineState &State) {
   }
 
   unsigned NewLineColumn = getNewLineColumn(State).Total;
-  if (Style.isJava() && Current.isMemberAccess() && Current.JavaNestedChain &&
-      Current.Previous && Current.Previous->is(tok::r_paren)) {
-    const FormatToken *Name = Current.getNextNonComment();
-    const FormatToken *Open = Name ? Name->getNextNonComment() : nullptr;
-    if (Open && Open->is(tok::l_paren) && Open->MatchingParen) {
-      unsigned CallLength =
-          Open->MatchingParen->TotalLength - Current.TotalLength;
-      if (State.Column + CallLength > getColumnLimit(State))
-        return true;
-    }
-  }
   if (Current.isMemberAccess() && Style.ColumnLimit != 0 &&
       State.Column + getLengthToNextOperator(Current) > Style.ColumnLimit &&
       (State.Column > NewLineColumn ||

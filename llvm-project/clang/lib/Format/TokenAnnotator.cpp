@@ -4435,6 +4435,18 @@ void TokenAnnotator::calculateFormattingInformation(AnnotatedLine &Line) const {
   LLVM_DEBUG({ printDebugInfo(Line); });
 }
 
+static bool isJavaLambdaArgument(const FormatToken *CallOpen) {
+  const FormatToken *Arg = CallOpen->getNextNonComment();
+  if (!Arg)
+    return false;
+  const FormatToken *AfterArg = Arg->getNextNonComment();
+  if (AfterArg && AfterArg->is(TT_LambdaArrow))
+    return true;
+  return Arg->is(tok::l_paren) && Arg->MatchingParen &&
+         Arg->MatchingParen->getNextNonComment() &&
+         Arg->MatchingParen->getNextNonComment()->is(TT_LambdaArrow);
+}
+
 static bool isJavaSingleLambdaOrChainArgument(const FormatToken &Dot,
                                               const FormatToken *&CallOpen) {
   const FormatToken *Name = Dot.getNextNonComment();
@@ -4566,7 +4578,6 @@ void TokenAnnotator::calculateJavaChainIndent(AnnotatedLine &Line) const {
     if (Tok->isMemberAccess() && Scope.InLambdaBody) {
       Tok->ChainIndentOverride = Scope.ChainIndent;
       if (!Scope.AtLambdaBodyLevel) {
-        Tok->JavaNestedChain = true;
         if (LineTooLong && Tok->Previous &&
             Tok->Previous->is(tok::r_paren)) {
           const FormatToken *Name = Tok->getNextNonComment();
@@ -4596,11 +4607,17 @@ void TokenAnnotator::calculateJavaChainIndent(AnnotatedLine &Line) const {
       if (Tok->Previous && Tok->Previous->is(tok::r_paren)) {
         const FormatToken *CallOpen = nullptr;
         if (isJavaSingleLambdaOrChainArgument(*Tok, CallOpen)) {
-          unsigned CallLength =
-              CallOpen->MatchingParen->TotalLength - Tok->TotalLength;
-          if (Tok->TotalLength + CallLength > Style.ColumnLimit) {
-            Tok->MustBreakBefore = true;
-            Tok->CanBreakBefore = true;
+          if (isJavaLambdaArgument(CallOpen)) {
+            Tok->JavaSingleLambdaCall = true;
+          } else {
+            unsigned CallLength =
+                CallOpen->MatchingParen->TotalLength - Tok->TotalLength;
+            if (Tok->TotalLength + CallLength > Style.ColumnLimit) {
+              Tok->MustBreakBefore = true;
+              Tok->CanBreakBefore = true;
+            }
+            if (const FormatToken *Arg = CallOpen->getNextNonComment())
+              const_cast<FormatToken *>(Arg)->CanBreakBefore = false;
           }
         }
       }
