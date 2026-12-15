@@ -21,3 +21,9 @@ class BaseOnlineSessionLike<P, R extends P, L extends OnlineSessionListener<R>> 
 
 class ExtendsObject extends Object implements FirstInterface, SecondInterface, ThirdInterface, FourthInterface, FifthInterface, SixthInterface {
 }
+
+class SelectListDialog<T> extends BetterScrollPane implements ListenableDelegator<SelectListDialogListener<T>> {
+}
+
+class SelectListDialogMany<T> extends BetterScrollPane implements ListenableDelegator<SelectListDialogListener<T>>, AnotherListener<T> {
+}

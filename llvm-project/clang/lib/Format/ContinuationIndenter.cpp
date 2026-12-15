@@ -1653,6 +1653,15 @@ ContinuationIndenter::getNewLineColumn(const LineState &State) {
       Previous.is(tok::r_paren) && Previous.MatchingParen &&
       isAsyncCallName(Previous.MatchingParen->getPreviousNonComment()))
     return State.FirstIndent;
+
+  if (Style.isJava() && Current.isMemberAccess() &&
+      (Current.MustBreakBefore || Current.NewlinesBefore > 0)) {
+    if (Current.NestingLevel > State.StartOfLineLevel)
+      return CurrentState.Indent;
+    if (CurrentState.CallContinuation == 0)
+      return State.FirstIndent + 2 * Style.IndentWidth;
+  }
+
   if (NextNonComment->isMemberAccess()) {
     if (CurrentState.CallContinuation == 0)
       return ContinuationIndent;

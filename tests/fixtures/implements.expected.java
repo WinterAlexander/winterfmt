@@ -34,3 +34,9 @@ class ExtendsObject extends Object implements FirstInterface,
 		FourthInterface,
 		FifthInterface,
 		SixthInterface {}
+
+class SelectListDialog<T> extends BetterScrollPane
+		implements ListenableDelegator<SelectListDialogListener<T>> {}
+
+class SelectListDialogMany<T> extends BetterScrollPane
+		implements ListenableDelegator<SelectListDialogListener<T>>, AnotherListener<T> {}
