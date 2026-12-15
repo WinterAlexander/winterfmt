@@ -4479,11 +4479,15 @@ void TokenAnnotator::calculateJavaChainIndent(AnnotatedLine &Line) const {
     unsigned RestoreChainIndent;
     bool InLambdaBody;
     bool RestoreInLambdaBody;
+    bool AtLambdaBodyLevel;
+    bool RestoreAtLambdaBodyLevel;
+    const FormatToken *LambdaArrow;
   };
   SmallVector<Scope, 8> Scopes;
   unsigned BaseIndent =
       Line.Level * Style.IndentWidth + 2 * Style.IndentWidth;
-  Scopes.push_back({BaseIndent, BaseIndent, false, false});
+  Scopes.push_back({BaseIndent, BaseIndent, false, false, false, false,
+                    nullptr});
   bool ForcedTopLevelBreak = false;
   bool LineTooLong =
       Line.Last->TotalLength + Line.Level * Style.IndentWidth >
@@ -4512,10 +4516,11 @@ void TokenAnnotator::calculateJavaChainIndent(AnnotatedLine &Line) const {
 
     if (Tok->is(tok::l_brace)) {
       if (Tok->is(BK_Block))
-        Scopes.push_back({0, 0, false, false});
+        Scopes.push_back({0, 0, false, false, false, false, nullptr});
       else
         Scopes.push_back({Scope.ChainIndent, Scope.ChainIndent,
-                          Scope.InLambdaBody, Scope.InLambdaBody});
+                          Scope.InLambdaBody, Scope.InLambdaBody, false, false,
+                          nullptr});
       continue;
     }
     if (Tok->is(tok::l_paren)) {
@@ -4534,12 +4539,13 @@ void TokenAnnotator::calculateJavaChainIndent(AnnotatedLine &Line) const {
               ? Scope.ChainIndent + Style.ContinuationIndentWidth
               : Scope.ChainIndent;
       Scopes.push_back({NewChainIndent, NewChainIndent, Scope.InLambdaBody,
-                        Scope.InLambdaBody});
+                        Scope.InLambdaBody, false, false, nullptr});
       continue;
     }
     if (Tok->is(tok::l_square)) {
       Scopes.push_back({Scope.ChainIndent, Scope.ChainIndent,
-                        Scope.InLambdaBody, Scope.InLambdaBody});
+                        Scope.InLambdaBody, Scope.InLambdaBody, false, false,
+                        nullptr});
       continue;
     }
     if (Tok->isOneOf(tok::r_paren, tok::r_square, tok::r_brace)) {
@@ -4552,15 +4558,54 @@ void TokenAnnotator::calculateJavaChainIndent(AnnotatedLine &Line) const {
       if (!Scope.InLambdaBody)
         Scope.ChainIndent += Style.ContinuationIndentWidth;
       Scope.InLambdaBody = true;
+      Scope.AtLambdaBodyLevel = true;
+      Scope.LambdaArrow = Tok;
       continue;
     }
     if (Tok->is(tok::comma)) {
       Scope.ChainIndent = Scope.RestoreChainIndent;
       Scope.InLambdaBody = Scope.RestoreInLambdaBody;
+      Scope.AtLambdaBodyLevel = Scope.RestoreAtLambdaBodyLevel;
+      Scope.LambdaArrow = nullptr;
       continue;
     }
     if (Tok->isMemberAccess() && Scope.InLambdaBody) {
       Tok->ChainIndentOverride = Scope.ChainIndent;
+      if (!Scope.AtLambdaBodyLevel) {
+        Tok->JavaNestedChain = true;
+        if (LineTooLong && Tok->Previous &&
+            Tok->Previous->is(tok::r_paren)) {
+          const FormatToken *Name = Tok->getNextNonComment();
+          const FormatToken *Open =
+              Name ? Name->getNextNonComment() : nullptr;
+          if (Open && Open->is(tok::l_paren) && Open->MatchingParen &&
+              Open->ParameterCount > 1) {
+            Tok->MustBreakBefore = true;
+            Tok->CanBreakBefore = true;
+          }
+        }
+      }
+      if (Scope.AtLambdaBodyLevel && Scope.LambdaArrow) {
+        const FormatToken *Arrow = Scope.LambdaArrow;
+        Scope.LambdaArrow = nullptr;
+        const FormatToken *Member = Tok->getNextNonComment();
+        const FormatToken *MemberOpen =
+            Member ? Member->getNextNonComment() : nullptr;
+        bool IsStatic = Tok->Previous && Tok->Previous->is(tok::identifier) &&
+                        !Tok->Previous->TokenText.empty() &&
+                        Tok->Previous->TokenText[0] >= 'A' &&
+                        Tok->Previous->TokenText[0] <= 'Z';
+        if (!IsStatic && MemberOpen && MemberOpen->is(tok::l_paren) &&
+            MemberOpen->MatchingParen) {
+          unsigned CallLength =
+              MemberOpen->MatchingParen->TotalLength - Tok->TotalLength;
+          unsigned BodyPrefix = Tok->TotalLength - Arrow->TotalLength;
+          if (Scope.ChainIndent + BodyPrefix + CallLength > Style.ColumnLimit) {
+            Tok->MustBreakBefore = true;
+            Tok->CanBreakBefore = true;
+          }
+        }
+      }
       if (Tok->Previous && Tok->Previous->is(tok::r_paren)) {
         const FormatToken *CallOpen = nullptr;
         if (isJavaSingleLambdaOrChainArgument(*Tok, CallOpen)) {

@@ -544,6 +544,9 @@ public:
   /// Java chain indentation computed by the token-level chain layout pass.
   unsigned ChainIndentOverride = 0;
 
+  /// Whether this Java member access is nested inside a lambda argument.
+  bool JavaNestedChain = false;
+
   // FIXME: Come up with a 'cleaner' concept.
   /// The binding strength of a token. This is a combined value of
   /// operator precedence, parenthesis nesting, etc.

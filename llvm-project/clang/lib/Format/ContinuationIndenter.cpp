@@ -582,6 +582,17 @@ bool ContinuationIndenter::mustBreak(const LineState &State) {
   }
 
   unsigned NewLineColumn = getNewLineColumn(State).Total;
+  if (Style.isJava() && Current.isMemberAccess() && Current.JavaNestedChain &&
+      Current.Previous && Current.Previous->is(tok::r_paren)) {
+    const FormatToken *Name = Current.getNextNonComment();
+    const FormatToken *Open = Name ? Name->getNextNonComment() : nullptr;
+    if (Open && Open->is(tok::l_paren) && Open->MatchingParen) {
+      unsigned CallLength =
+          Open->MatchingParen->TotalLength - Current.TotalLength;
+      if (State.Column + CallLength > getColumnLimit(State))
+        return true;
+    }
+  }
   if (Current.isMemberAccess() && Style.ColumnLimit != 0 &&
       State.Column + getLengthToNextOperator(Current) > Style.ColumnLimit &&
       (State.Column > NewLineColumn ||
