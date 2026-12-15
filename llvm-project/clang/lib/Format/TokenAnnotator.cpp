@@ -4435,6 +4435,43 @@ void TokenAnnotator::calculateFormattingInformation(AnnotatedLine &Line) const {
   LLVM_DEBUG({ printDebugInfo(Line); });
 }
 
+static bool isJavaStaticCall(const FormatToken &Dot) {
+  const FormatToken *Name = Dot.getNextNonComment();
+  const FormatToken *Open = Name ? Name->getNextNonComment() : nullptr;
+  if (!Open || !Open->is(tok::l_paren))
+    return false;
+  const FormatToken *Receiver = Dot.getPreviousNonComment();
+  if (!Receiver || !Receiver->is(tok::identifier) || Receiver->TokenText.empty())
+    return false;
+  auto IsMixedUpperCase = [](const FormatToken *Tok) {
+    bool StartsUpper = Tok->TokenText[0] >= 'A' && Tok->TokenText[0] <= 'Z';
+    bool HasLower = false;
+    for (char C : Tok->TokenText)
+      HasLower = HasLower || (C >= 'a' && C <= 'z');
+    return StartsUpper && HasLower;
+  };
+  bool AllUpper = true;
+  for (char C : Receiver->TokenText)
+    AllUpper = AllUpper && !(C >= 'a' && C <= 'z');
+  if (IsMixedUpperCase(Receiver))
+    return true;
+  if (AllUpper)
+    return false;
+  const FormatToken *Root = Receiver;
+  while (Root) {
+    const FormatToken *Prev = Root->getPreviousNonComment();
+    if (!Prev || !Prev->isMemberAccess())
+      break;
+    const FormatToken *Next = Prev->getPreviousNonComment();
+    if (!Next || !Next->is(tok::identifier))
+      break;
+    Root = Next;
+  }
+  if (Root == Receiver || Root->TokenText.empty())
+    return false;
+  return Root->TokenText[0] >= 'A' && Root->TokenText[0] <= 'Z';
+}
+
 static bool isJavaSingleLambdaOrChainArgument(const FormatToken &Dot,
                                               const FormatToken *&CallOpen) {
   const FormatToken *Name = Dot.getNextNonComment();
@@ -4518,17 +4555,7 @@ void TokenAnnotator::calculateJavaChainIndent(AnnotatedLine &Line) const {
       const FormatToken *MemberOpen =
           Member ? Member->getNextNonComment() : nullptr;
       bool IsCall = MemberOpen && MemberOpen->is(tok::l_paren);
-      const FormatToken *Receiver = T->getPreviousNonComment();
-      bool IsStaticCall = false;
-      if (IsCall && Receiver && Receiver->is(tok::identifier) &&
-          !Receiver->TokenText.empty()) {
-        bool StartsUpper = Receiver->TokenText[0] >= 'A' &&
-                           Receiver->TokenText[0] <= 'Z';
-        bool HasLower = false;
-        for (char C : Receiver->TokenText)
-          HasLower = HasLower || (C >= 'a' && C <= 'z');
-        IsStaticCall = StartsUpper && HasLower;
-      }
+      bool IsStaticCall = IsCall && isJavaStaticCall(*T);
       if (T->Previous && T->Previous->is(tok::r_paren)) {
         if (!AfterParen)
           AfterParen = T;
