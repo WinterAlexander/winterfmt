@@ -18,3 +18,6 @@ class Generic implements Comparable<Generic>, FirstInterface, SecondInterface, T
 
 class BaseOnlineSessionLike<P, R extends P, L extends OnlineSessionListener<R>> implements OnlineSession<P, R, L>, ListenableDelegator<L>, Disposable {
 }
+
+class ExtendsObject extends Object implements FirstInterface, SecondInterface, ThirdInterface, FourthInterface, FifthInterface, SixthInterface {
+}
