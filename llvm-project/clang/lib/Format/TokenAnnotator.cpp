@@ -4484,23 +4484,25 @@ void TokenAnnotator::calculateJavaChainIndent(AnnotatedLine &Line) const {
   unsigned BaseIndent =
       Line.Level * Style.IndentWidth + 2 * Style.IndentWidth;
   Scopes.push_back({BaseIndent, BaseIndent, false, false});
-  bool SeenAssignment = false;
   bool ForcedTopLevelBreak = false;
   bool LineTooLong =
       Line.Last->TotalLength + Line.Level * Style.IndentWidth >
       Style.ColumnLimit;
+  bool LineHasLambda = false;
+  for (FormatToken *T = Line.First; T; T = T->Next) {
+    if (T->isOneOf(TT_LambdaArrow, TT_LambdaLBrace)) {
+      LineHasLambda = true;
+      break;
+    }
+  }
 
   for (FormatToken *Tok = Line.First; Tok; Tok = Tok->Next) {
     auto &Scope = Scopes.back();
 
-    if (Tok->is(tok::equal) && Scopes.size() == 1)
-      SeenAssignment = true;
-    else if (Tok->is(tok::semi) && Scopes.size() == 1)
-      SeenAssignment = false;
-
-    if (Tok->isMemberAccess() && Scopes.size() == 1 && SeenAssignment) {
+    if (Tok->isMemberAccess() && Scopes.size() == 1 && LineTooLong &&
+        !LineHasLambda) {
       Tok->ChainIndentOverride = BaseIndent;
-      if (!ForcedTopLevelBreak && LineTooLong && Tok->Previous &&
+      if (!ForcedTopLevelBreak && Tok->Previous &&
           Tok->Previous->is(tok::r_paren)) {
         Tok->MustBreakBefore = true;
         Tok->CanBreakBefore = true;
