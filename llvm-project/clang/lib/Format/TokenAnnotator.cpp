@@ -4556,10 +4556,19 @@ void TokenAnnotator::calculateJavaChainIndent(AnnotatedLine &Line) const {
           Member ? Member->getNextNonComment() : nullptr;
       bool IsCall = MemberOpen && MemberOpen->is(tok::l_paren);
       bool IsStaticCall = IsCall && isJavaStaticCall(*T);
+      const FormatToken *Receiver = T->getPreviousNonComment();
+      bool ReceiverAllUpper =
+          Receiver && Receiver->is(tok::identifier) &&
+          !Receiver->TokenText.empty();
+      if (ReceiverAllUpper) {
+        for (char C : Receiver->TokenText)
+          ReceiverAllUpper =
+              ReceiverAllUpper && !(C >= 'a' && C <= 'z');
+      }
       if (T->Previous && T->Previous->is(tok::r_paren)) {
         if (!AfterParen)
           AfterParen = T;
-      } else if (IsCall && !IsStaticCall && !MethodCall) {
+      } else if (IsCall && !IsStaticCall && ReceiverAllUpper && !MethodCall) {
         MethodCall = T;
       }
     }

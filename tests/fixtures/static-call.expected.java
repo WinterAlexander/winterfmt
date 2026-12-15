@@ -15,5 +15,9 @@ class StaticCall {
 				getInternalFormat(),
 				getGLType(),
 				null);
+		shadowMap.update(tmpVec3,
+				boundingBox.getWidth() + PCF_PADDING,
+				boundingBox.getHeight() + PCF_PADDING,
+				boundingBox.getDepth());
 	}
 }
