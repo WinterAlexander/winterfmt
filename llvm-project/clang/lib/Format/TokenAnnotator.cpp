@@ -4556,6 +4556,29 @@ void TokenAnnotator::calculateJavaChainIndent(AnnotatedLine &Line) const {
     }
   }
 
+  if (LineTooLong && LineHasLambda) {
+    FormatToken *Equal = nullptr;
+    for (FormatToken *T = Line.First; T; T = T->Next) {
+      if (T->NestingLevel != Line.First->NestingLevel)
+        continue;
+      if (T->is(tok::equal)) {
+        Equal = T;
+        break;
+      }
+    }
+    FormatToken *AfterEqual = Equal ? Equal->getNextNonComment() : nullptr;
+    if (AfterEqual) {
+      unsigned RhsLength = Line.Last->TotalLength - AfterEqual->TotalLength +
+                           AfterEqual->ColumnWidth;
+      unsigned ContinuationIndent =
+          Line.Level * Style.IndentWidth + Style.ContinuationIndentWidth;
+      if (ContinuationIndent + RhsLength <= Style.ColumnLimit) {
+        AfterEqual->MustBreakBefore = true;
+        AfterEqual->CanBreakBefore = true;
+      }
+    }
+  }
+
   if (LineTooLong && !LineHasLambda && Line.IsMultiVariableDeclStmt &&
       !Line.startsWith(tok::kw_for) && !Line.startsWith(tok::kw_try)) {
     FormatToken *FirstName = nullptr;
@@ -6705,6 +6728,23 @@ bool TokenAnnotator::mustBreakBefore(AnnotatedLine &Line,
   return false;
 }
 
+static bool isInsideJavaLambdaParameters(const FormatToken &Tok) {
+  int Depth = 0;
+  for (const FormatToken *T = &Tok; T; T = T->Previous) {
+    if (T->is(tok::r_paren)) {
+      ++Depth;
+    } else if (T->is(tok::l_paren)) {
+      if (Depth == 0) {
+        const FormatToken *After =
+            T->MatchingParen ? T->MatchingParen->getNextNonComment() : nullptr;
+        return After && After->is(TT_LambdaArrow);
+      }
+      --Depth;
+    }
+  }
+  return false;
+}
+
 bool TokenAnnotator::canBreakBefore(const AnnotatedLine &Line,
                                     const FormatToken &Right) const {
   const FormatToken &Left = *Right.Previous;
@@ -6722,6 +6762,8 @@ bool TokenAnnotator::canBreakBefore(const AnnotatedLine &Line,
       return false;
   } else if (Style.isJava()) {
     if (Right.is(TT_ClassHeadName))
+      return false;
+    if (Left.is(tok::comma) && isInsideJavaLambdaParameters(Right))
       return false;
     if (Left.isOneOf(Keywords.kw_throws, Keywords.kw_extends,
                      Keywords.kw_implements)) {
