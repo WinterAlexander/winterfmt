@@ -1,3 +1,4 @@
 *.kate-swp
-ide_runner.*
 .idea/
+/build/
+/dist/
