@@ -4629,7 +4629,6 @@ void TokenAnnotator::calculateJavaChainIndent(AnnotatedLine &Line) const {
 
     if (Tok->isMemberAccess() && Scopes.size() == 1 && LineTooLong &&
         !LineHasLambda) {
-      Tok->ChainIndentOverride = BaseIndent;
       if (Tok == TopLevelBreakCandidate) {
         Tok->MustBreakBefore = true;
         Tok->CanBreakBefore = true;

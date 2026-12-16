@@ -18,4 +18,12 @@ class BreakPriorities {
 			}
 		};
 	}
+
+	boolean shouldDelete(Editable object, float x, float y) {
+		return !object.isUnique() && object.getSelectionRegion().contains(x, y)
+				&& editor.isHighlighted(x, y);
+	}
 }
+
+public class EditableLinkComponentImpl<T extends LinkIdentifier>
+		implements EditableLinkComponent<T> {}
