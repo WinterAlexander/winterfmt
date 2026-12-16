@@ -3011,10 +3011,11 @@ private:
     // @ - It may be followed by a unary `-` in Objective-C literals. We don't
     //   know how they can be followed by a star or amp.
     if (PrevToken->isOneOf(
-            TT_ConditionalExpr, tok::l_paren, tok::comma, tok::colon, tok::semi,
-            tok::equal, tok::question, tok::l_square, tok::l_brace,
-            tok::kw_case, tok::kw_co_await, tok::kw_co_return, tok::kw_co_yield,
-            tok::kw_delete, tok::kw_return, tok::kw_throw)) {
+            TT_ConditionalExpr, TT_LambdaArrow, tok::l_paren, tok::comma,
+            tok::colon, tok::semi, tok::equal, tok::question, tok::l_square,
+            tok::l_brace, tok::kw_case, tok::kw_co_await, tok::kw_co_return,
+            tok::kw_co_yield, tok::kw_delete, tok::kw_return,
+            tok::kw_throw)) {
       return true;
     }
 
