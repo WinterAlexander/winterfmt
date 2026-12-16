@@ -10,4 +10,10 @@ class LambdaParameters {
 													 WorldRenderPriority.LOG_BLOCK_VERT),
 				() -> !isHorizontal());
 	}
+
+	void convert() {
+		LevelConversion conversion = conversions.select(c -> c.name().equalsIgnoreCase(args[0]))
+				.iterator()
+				.next();
+	}
 }

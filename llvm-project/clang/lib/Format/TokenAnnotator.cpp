@@ -4569,11 +4569,21 @@ void TokenAnnotator::calculateJavaChainIndent(AnnotatedLine &Line) const {
     }
     FormatToken *AfterEqual = Equal ? Equal->getNextNonComment() : nullptr;
     if (AfterEqual) {
+      bool StartsLambda = false;
+      if (AfterEqual->is(tok::l_paren) && AfterEqual->MatchingParen) {
+        const FormatToken *Next =
+            AfterEqual->MatchingParen->getNextNonComment();
+        StartsLambda = Next && Next->is(TT_LambdaArrow);
+      } else {
+        const FormatToken *Next = AfterEqual->getNextNonComment();
+        StartsLambda = Next && Next->is(TT_LambdaArrow);
+      }
       unsigned RhsLength = Line.Last->TotalLength - AfterEqual->TotalLength +
                            AfterEqual->ColumnWidth;
       unsigned ContinuationIndent =
           Line.Level * Style.IndentWidth + Style.ContinuationIndentWidth;
-      if (ContinuationIndent + RhsLength <= Style.ColumnLimit) {
+      if (StartsLambda &&
+          ContinuationIndent + RhsLength <= Style.ColumnLimit) {
         AfterEqual->MustBreakBefore = true;
         AfterEqual->CanBreakBefore = true;
       }
