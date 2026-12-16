@@ -547,6 +547,8 @@ public:
   /// Whether this Java member access is nested inside a lambda argument.
   bool JavaNestedChain = false;
 
+  bool JavaDeclaratorBreak = false;
+
   // FIXME: Come up with a 'cleaner' concept.
   /// The binding strength of a token. This is a combined value of
   /// operator precedence, parenthesis nesting, etc.
