@@ -4523,9 +4523,31 @@ void TokenAnnotator::calculateJavaChainIndent(AnnotatedLine &Line) const {
   unsigned BaseIndent =
       Line.Level * Style.IndentWidth + 2 * Style.IndentWidth;
   Scopes.push_back({BaseIndent, BaseIndent, false, false, false, false});
+  const FormatToken *LineStart = Line.First;
+  if (LineStart->is(tok::at)) {
+    const FormatToken *AfterAnnotations = LineStart;
+    while (AfterAnnotations && AfterAnnotations->is(tok::at)) {
+      AfterAnnotations = AfterAnnotations->Next;
+      if (AfterAnnotations && AfterAnnotations->is(tok::identifier))
+        AfterAnnotations = AfterAnnotations->Next;
+      while (AfterAnnotations && AfterAnnotations->is(tok::period)) {
+        AfterAnnotations = AfterAnnotations->Next;
+        if (AfterAnnotations && AfterAnnotations->is(tok::identifier))
+          AfterAnnotations = AfterAnnotations->Next;
+      }
+      if (AfterAnnotations && AfterAnnotations->is(tok::l_paren) &&
+          AfterAnnotations->MatchingParen)
+        AfterAnnotations = AfterAnnotations->MatchingParen->Next;
+    }
+    if (AfterAnnotations && AfterAnnotations->MustBreakBefore)
+      LineStart = AfterAnnotations;
+  }
+  unsigned LineLength = Line.Last->TotalLength;
+  if (LineStart != Line.First)
+    LineLength = Line.Last->TotalLength - LineStart->TotalLength +
+                 LineStart->ColumnWidth;
   bool LineTooLong =
-      Line.Last->TotalLength + Line.Level * Style.IndentWidth >
-      Style.ColumnLimit;
+      LineLength + Line.Level * Style.IndentWidth > Style.ColumnLimit;
   bool LineHasLambda = false;
   for (FormatToken *T = Line.First; T; T = T->Next) {
     if (T->isOneOf(TT_LambdaArrow, TT_LambdaLBrace)) {
@@ -4538,6 +4560,7 @@ void TokenAnnotator::calculateJavaChainIndent(AnnotatedLine &Line) const {
   if (LineTooLong && !LineHasLambda) {
     unsigned Depth = 0;
     bool SeenEqual = false;
+    bool HasTopLevelBreakOperator = false;
     const FormatToken *AfterParen = nullptr;
     const FormatToken *MethodCall = nullptr;
     FormatToken *FirstArgumentBreak = nullptr;
@@ -4546,8 +4569,17 @@ void TokenAnnotator::calculateJavaChainIndent(AnnotatedLine &Line) const {
         SeenEqual = true;
         continue;
       }
+      if (Depth == 0 && T->isOneOf(tok::question, TT_BinaryOperator)) {
+        HasTopLevelBreakOperator = true;
+        continue;
+      }
       if (T->isOneOf(tok::l_paren, tok::l_brace, tok::l_square)) {
-        if (Depth == 0 && SeenEqual && T->is(tok::l_paren) &&
+        const FormatToken *Prev =
+            T->is(tok::l_paren) ? T->getPreviousNonComment() : nullptr;
+        bool IsCallOpen = Prev && (Prev->is(tok::identifier) ||
+                                   Prev->is(tok::greater) ||
+                                   Prev->is(tok::kw_this));
+        if (Depth == 0 && SeenEqual && IsCallOpen &&
             T->ParameterCount > 0 && !FirstArgumentBreak)
           FirstArgumentBreak =
               const_cast<FormatToken *>(T->getNextNonComment());
@@ -4583,7 +4615,8 @@ void TokenAnnotator::calculateJavaChainIndent(AnnotatedLine &Line) const {
       }
     }
     TopLevelBreakCandidate = AfterParen ? AfterParen : MethodCall;
-    if (!TopLevelBreakCandidate && FirstArgumentBreak) {
+    if (!TopLevelBreakCandidate && FirstArgumentBreak &&
+        !HasTopLevelBreakOperator) {
       FirstArgumentBreak->MustBreakBefore = true;
       FirstArgumentBreak->CanBreakBefore = true;
     }
