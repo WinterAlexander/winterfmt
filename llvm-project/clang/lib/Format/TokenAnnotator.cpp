@@ -6132,7 +6132,7 @@ bool TokenAnnotator::spaceRequiredBefore(const AnnotatedLine &Line,
     return false;
   }
   if (Style.isJava() && Right.is(tok::coloncolon) &&
-      Left.isOneOf(tok::identifier, tok::kw_this)) {
+      Left.isOneOf(tok::identifier, tok::kw_this, tok::r_square)) {
     return false;
   }
   if (Right.is(tok::coloncolon) && Left.is(tok::identifier)) {
