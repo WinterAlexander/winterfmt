@@ -4537,10 +4537,20 @@ void TokenAnnotator::calculateJavaChainIndent(AnnotatedLine &Line) const {
   const FormatToken *TopLevelBreakCandidate = nullptr;
   if (LineTooLong && !LineHasLambda) {
     unsigned Depth = 0;
+    bool SeenEqual = false;
     const FormatToken *AfterParen = nullptr;
     const FormatToken *MethodCall = nullptr;
+    FormatToken *FirstArgumentBreak = nullptr;
     for (FormatToken *T = Line.First; T; T = T->Next) {
+      if (T->is(tok::equal)) {
+        SeenEqual = true;
+        continue;
+      }
       if (T->isOneOf(tok::l_paren, tok::l_brace, tok::l_square)) {
+        if (Depth == 0 && SeenEqual && T->is(tok::l_paren) &&
+            T->ParameterCount > 0 && !FirstArgumentBreak)
+          FirstArgumentBreak =
+              const_cast<FormatToken *>(T->getNextNonComment());
         ++Depth;
         continue;
       }
@@ -4573,6 +4583,10 @@ void TokenAnnotator::calculateJavaChainIndent(AnnotatedLine &Line) const {
       }
     }
     TopLevelBreakCandidate = AfterParen ? AfterParen : MethodCall;
+    if (!TopLevelBreakCandidate && FirstArgumentBreak) {
+      FirstArgumentBreak->MustBreakBefore = true;
+      FirstArgumentBreak->CanBreakBefore = true;
+    }
   }
 
   for (FormatToken *Tok = Line.First; Tok; Tok = Tok->Next) {
