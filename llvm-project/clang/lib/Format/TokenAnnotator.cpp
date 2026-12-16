@@ -6730,7 +6730,7 @@ bool TokenAnnotator::mustBreakBefore(AnnotatedLine &Line,
 
 static bool isInsideJavaLambdaParameters(const FormatToken &Tok) {
   int Depth = 0;
-  for (const FormatToken *T = &Tok; T; T = T->Previous) {
+  for (const FormatToken *T = Tok.Previous; T; T = T->Previous) {
     if (T->is(tok::r_paren)) {
       ++Depth;
     } else if (T->is(tok::l_paren)) {
