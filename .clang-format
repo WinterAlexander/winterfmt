@@ -150,7 +150,7 @@ PenaltyBreakBeforeMemberAccess: 10000
 PenaltyBreakComment: 300
 PenaltyBreakFirstLessLess: 120
 PenaltyBreakOpenParenthesis: 500
-PenaltyBreakString: 5000
+PenaltyBreakString: 10000
 PenaltyExcessCharacter: 1000000
 PenaltyIndentedWhitespace: 10
 PenaltyReturnTypeOnItsOwnLine: 10000
