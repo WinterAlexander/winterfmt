@@ -1,13 +1,12 @@
 #!/bin/bash
 
-# Locate this script and the winterfmt style file next to it.
+# Locate this script so the bundled clang-format can be found next to it.
 if [ -z ${ZSH_VERSION+check} ]; then
 	_winterfmt_source="${BASH_SOURCE[0]}"
 else
 	_winterfmt_source="${(%):-%x}"
 fi
 WINTERFMT_DIR="$(cd -- "$(dirname -- "$_winterfmt_source")" &> /dev/null && pwd)"
-export WINTERFMT_FILE="$WINTERFMT_DIR/.clang-format"
 unset _winterfmt_source
 
 #
@@ -43,7 +42,7 @@ function winterfmt() {(
 		fi
 
 		find . -type f -name '*.java' \
-			-exec "$clang_format" --style=file:"$WINTERFMT_FILE" -i {} +
+			-exec "$clang_format" -i {} +
 		return $?
 	fi
 
@@ -54,9 +53,9 @@ function winterfmt() {(
 		fi
 
 		find . -type f -name '*.java' \
-			-exec "$clang_format" --style=file:"$WINTERFMT_FILE" -n -Werror {} +
+			-exec "$clang_format" -n -Werror {} +
 		return $?
 	fi
 
-	"$clang_format" --style=file:"$WINTERFMT_FILE" "$@"
+	"$clang_format" "$@"
 )}
