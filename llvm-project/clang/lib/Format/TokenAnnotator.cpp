@@ -4556,6 +4556,35 @@ void TokenAnnotator::calculateJavaChainIndent(AnnotatedLine &Line) const {
     }
   }
 
+  if (LineTooLong && !LineHasLambda && Line.IsMultiVariableDeclStmt &&
+      !Line.startsWith(tok::kw_for) && !Line.startsWith(tok::kw_try)) {
+    FormatToken *FirstName = nullptr;
+    for (FormatToken *T = Line.First; T; T = T->Next) {
+      if (T->NestingLevel != Line.First->NestingLevel)
+        continue;
+      if (T->is(tok::equal)) {
+        FirstName = T->getPreviousNonComment();
+        break;
+      }
+    }
+    if (FirstName && FirstName->is(TT_StartOfName)) {
+      FirstName->MustBreakBefore = false;
+      FirstName->CanBreakBefore = false;
+      for (FormatToken *T = Line.First; T; T = T->Next) {
+        if (T->NestingLevel != Line.First->NestingLevel)
+          continue;
+        if (!T->is(tok::comma))
+          continue;
+        FormatToken *Next = T->getNextNonComment();
+        if (Next) {
+          Next->MustBreakBefore = true;
+          Next->CanBreakBefore = true;
+          Next->JavaDeclaratorBreak = true;
+        }
+      }
+    }
+  }
+
   const FormatToken *TopLevelBreakCandidate = nullptr;
   if (LineTooLong && !LineHasLambda) {
     unsigned Depth = 0;

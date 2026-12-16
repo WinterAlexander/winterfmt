@@ -2,9 +2,9 @@ class BreakPriorities {
 	public static class EntriesRedirectIterator<V> implements Iterable<Entry<V>>,
 			Iterator<Entry<V>> {}
 
-	private static final Polygon
-			tmpPolygon1 = new Polygon(new float[6]),
-			tmpPolygon2 = new Polygon(new float[6]), tmpPolygon3 = new Polygon(new float[6]);
+	private static final Polygon tmpPolygon1 = new Polygon(new float[6]),
+			tmpPolygon2 = new Polygon(new float[6]),
+			tmpPolygon3 = new Polygon(new float[6]);
 
 	void f() {
 		Runnable r = () -> {

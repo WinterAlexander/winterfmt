@@ -1671,6 +1671,8 @@ ContinuationIndenter::getNewLineColumn(const LineState &State) {
   bool IsLambdaBodyChain =
       BeforeDot && BeforeDot->is(tok::identifier) && BeforeBeforeDot &&
       BeforeBeforeDot->is(TT_LambdaArrow);
+  if (Style.isJava() && Current.JavaDeclaratorBreak)
+    return State.FirstIndent + 2 * Style.IndentWidth;
   if (Style.isJava() && Current.isMemberAccess() &&
       Current.ChainIndentOverride != 0)
     return Current.ChainIndentOverride;
