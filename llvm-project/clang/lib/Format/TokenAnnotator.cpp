@@ -4615,8 +4615,10 @@ void TokenAnnotator::calculateJavaChainIndent(AnnotatedLine &Line) const {
       }
     }
     TopLevelBreakCandidate = AfterParen ? AfterParen : MethodCall;
+    if (HasTopLevelBreakOperator)
+      TopLevelBreakCandidate = nullptr;
     if (!TopLevelBreakCandidate && FirstArgumentBreak &&
-        !HasTopLevelBreakOperator) {
+        !HasTopLevelBreakOperator && !Line.IsMultiVariableDeclStmt) {
       FirstArgumentBreak->MustBreakBefore = true;
       FirstArgumentBreak->CanBreakBefore = true;
     }
@@ -6691,6 +6693,8 @@ bool TokenAnnotator::canBreakBefore(const AnnotatedLine &Line,
     if (Right.is(TT_CSharpNullable))
       return false;
   } else if (Style.isJava()) {
+    if (Right.is(TT_ClassHeadName))
+      return false;
     if (Left.isOneOf(Keywords.kw_throws, Keywords.kw_extends,
                      Keywords.kw_implements)) {
       return false;

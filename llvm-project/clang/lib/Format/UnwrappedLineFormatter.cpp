@@ -93,6 +93,10 @@ static void forceJavaClassHeaderBreaks(const AnnotatedLine &Line, unsigned Inden
       Implements->SpacesRequiredBefore;
   unsigned FirstTypeLength =
       FirstComma ? tokenLength(Implements, FirstComma) : ImplementsLength;
+  unsigned DelimiterLength =
+      Delimiter->SpacesRequiredBefore + Delimiter->ColumnWidth;
+  unsigned FirstLineLength =
+      FirstTypeLength + (FirstComma ? 0 : DelimiterLength);
   unsigned ImplementsIndent = Indent;
 
   if (Extends) {
@@ -110,7 +114,7 @@ static void forceJavaClassHeaderBreaks(const AnnotatedLine &Line, unsigned Inden
     }
 
     if (ExtendsFits &&
-        Indent + PrefixLength + FirstTypeLength <= Style.ColumnLimit) {
+        Indent + PrefixLength + FirstLineLength <= Style.ColumnLimit) {
       Implements->MustBreakBefore = false;
       Implements->CanBreakBefore = false;
     } else {
@@ -119,7 +123,7 @@ static void forceJavaClassHeaderBreaks(const AnnotatedLine &Line, unsigned Inden
       ImplementsIndent = Indent + Style.ContinuationIndentWidth;
     }
   } else {
-    if (Indent + PrefixLength + FirstTypeLength <= Style.ColumnLimit) {
+    if (Indent + PrefixLength + FirstLineLength <= Style.ColumnLimit) {
       Implements->MustBreakBefore = false;
       Implements->CanBreakBefore = false;
     } else {
@@ -137,9 +141,11 @@ static void forceJavaClassHeaderBreaks(const AnnotatedLine &Line, unsigned Inden
     unsigned PrefixLength =
         tokenLength(Line.First, Implements->getPreviousNonComment()) +
         Implements->SpacesRequiredBefore;
-    TypesFit = Indent + PrefixLength + ImplementsLength <= Style.ColumnLimit;
+    TypesFit = Indent + PrefixLength + ImplementsLength + DelimiterLength <=
+               Style.ColumnLimit;
   } else {
-    TypesFit = ImplementsIndent + ImplementsLength <= Style.ColumnLimit;
+    TypesFit = ImplementsIndent + ImplementsLength + DelimiterLength <=
+               Style.ColumnLimit;
   }
 
   if (!FirstComma)
