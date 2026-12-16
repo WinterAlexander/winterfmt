@@ -3011,10 +3011,11 @@ private:
     // @ - It may be followed by a unary `-` in Objective-C literals. We don't
     //   know how they can be followed by a star or amp.
     if (PrevToken->isOneOf(
-            TT_ConditionalExpr, tok::l_paren, tok::comma, tok::colon, tok::semi,
-            tok::equal, tok::question, tok::l_square, tok::l_brace,
-            tok::kw_case, tok::kw_co_await, tok::kw_co_return, tok::kw_co_yield,
-            tok::kw_delete, tok::kw_return, tok::kw_throw)) {
+            TT_ConditionalExpr, TT_LambdaArrow, tok::l_paren, tok::comma,
+            tok::colon, tok::semi, tok::equal, tok::question, tok::l_square,
+            tok::l_brace, tok::kw_case, tok::kw_co_await, tok::kw_co_return,
+            tok::kw_co_yield, tok::kw_delete, tok::kw_return,
+            tok::kw_throw)) {
       return true;
     }
 
@@ -4568,11 +4569,21 @@ void TokenAnnotator::calculateJavaChainIndent(AnnotatedLine &Line) const {
     }
     FormatToken *AfterEqual = Equal ? Equal->getNextNonComment() : nullptr;
     if (AfterEqual) {
+      bool StartsLambda = false;
+      if (AfterEqual->is(tok::l_paren) && AfterEqual->MatchingParen) {
+        const FormatToken *Next =
+            AfterEqual->MatchingParen->getNextNonComment();
+        StartsLambda = Next && Next->is(TT_LambdaArrow);
+      } else {
+        const FormatToken *Next = AfterEqual->getNextNonComment();
+        StartsLambda = Next && Next->is(TT_LambdaArrow);
+      }
       unsigned RhsLength = Line.Last->TotalLength - AfterEqual->TotalLength +
                            AfterEqual->ColumnWidth;
       unsigned ContinuationIndent =
           Line.Level * Style.IndentWidth + Style.ContinuationIndentWidth;
-      if (ContinuationIndent + RhsLength <= Style.ColumnLimit) {
+      if (StartsLambda &&
+          ContinuationIndent + RhsLength <= Style.ColumnLimit) {
         AfterEqual->MustBreakBefore = true;
         AfterEqual->CanBreakBefore = true;
       }

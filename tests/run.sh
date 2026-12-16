@@ -14,7 +14,7 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
 failed=0
-for name in lambda lambda-expression async-qualified async-return async-inline empty-catch array implements chain chain-break break-priorities cast-conditional-break declaration-chain expression-chain lambda-chain lambda-parameters lambda-signature lambda-string-split method-reference nested-chain nested-parameter-chain reload-assets-chain static-call string-concat-call single-string-call long-string-call template-call; do
+for name in lambda lambda-expression async-qualified async-return async-inline empty-catch array implements chain chain-break break-priorities cast-conditional-break declaration-chain expression-chain lambda-chain lambda-parameters lambda-signature lambda-string-split lambda-unary method-reference nested-chain nested-parameter-chain reload-assets-chain static-call string-concat-call single-string-call long-string-call template-call; do
 	input="$fixtures/$name.input.java"
 	expected="$fixtures/$name.expected.java"
 	actual="$tmp/$name.java"
